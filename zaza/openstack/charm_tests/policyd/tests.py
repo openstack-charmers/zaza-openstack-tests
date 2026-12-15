@@ -46,6 +46,7 @@ import heatclient.exc
 import glanceclient.common.exceptions
 import keystoneauth1
 import manilaclient.common.apiclient.exceptions
+import openstack.exceptions
 
 import zaza.model as zaza_model
 
@@ -777,3 +778,36 @@ class ManilaTests(BasePolicydSpecialization):
         except (manilaclient.common.apiclient.exceptions.Forbidden,
                 keystoneauth1.exceptions.http.Forbidden):
             raise PolicydOperationFailedException()
+
+
+class PlacementTests(BasePolicydSpecialization):
+    """Test the policyd override using the heat client."""
+
+    _rule = {'rule.yaml': "{'placement:resource_providers:list': '!'}"}
+
+    @classmethod
+    def setUpClass(cls, application_name=None):
+        """Run class setup for running HeatTests charm operation tests."""
+        super(PlacementTests, cls).setUpClass(application_name="placement")
+        cls.application_name = "placement"
+
+    def get_client_and_attempt_operation(self, ip):
+        """Attempt to list the resource providers as a policyd override.
+
+        This operation should pass normally, and fail when
+        the rule has been overriden (see the `rule` class variable).
+
+        :param ip: the IP address to get the session against.
+        :type ip: str
+        :raises: PolicydOperationFailedException if operation fails.
+        """
+        placement_client = openstack_utils.get_placement_session_client(
+            self.get_keystone_session_admin_user(ip))
+        try:
+            list(placement_client.resource_providers())
+        except openstack.exceptions.HttpException as e:
+            # A policy override that forbids listing resource providers results
+            # in an HTTP 403 (Forbidden) from the placement API.
+            if e.status_code == 403:
+                raise PolicydOperationFailedException()
+            raise
