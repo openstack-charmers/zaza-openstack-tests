@@ -553,6 +553,21 @@ def get_watcher_session_client(session):
     return watcher_client.get_client(session=session, api_version='1')
 
 
+def get_placement_session_client(session, region_name="RegionOne"):
+    """Return placementclient authenticated by keystone session.
+
+    :param session: Keystone session object
+    :type session: keystoneauth1.session.Session object
+    :param region_name: Region name to use in catalogue lookup
+    :type region_name: str
+    :returns: Authenticated placement client
+    :rtype: openstack.placement.v1._proxy.Proxy
+    """
+    conn = connection.Connection(session=session,
+                                 region_name=region_name)
+    return conn.placement
+
+
 def get_keystone_scope(model_name=None):
     """Return Keystone scope based on OpenStack release of the overcloud.
 
